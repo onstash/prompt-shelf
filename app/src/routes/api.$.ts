@@ -5,6 +5,7 @@ import { createAuth } from "@/server/auth";
 import { getDb } from "@/server/database";
 import { personalWorkspaceId } from "@/server/workspace";
 import { handleConnectionRequest } from "@/server/connections-api";
+import { handleWithOAuthLog } from "@/server/oauth-log";
 import { handleProposalRequest } from "@/server/proposal-api";
 import { handleRunRequest } from "@/server/run-api";
 import {
@@ -56,7 +57,17 @@ async function handle(request: Request) {
   const url = new URL(request.url);
   const path = url.pathname;
 
-  if (path.startsWith("/api/auth/")) return createAuth(request.url).handler(request);
+  if (path.startsWith("/api/auth/"))
+    return handleWithOAuthLog(request, {
+      handler: (input) => createAuth(input.url).handler(input),
+      findAppName: async (clientId) => {
+        const client = await getDb()
+          .query("SELECT name FROM oauthClient WHERE clientId = ?")
+          .bind(clientId)
+          .first<{ name: string | null }>();
+        return client?.name ?? null;
+      },
+    });
 
   const db = getDb();
   const repository = new D1TemplateRepository(db);
