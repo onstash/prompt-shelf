@@ -17,14 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TemplateFieldEditor } from "@/components/template-field-editor";
-import type { TemplateField } from "@/lib/api";
-
-export type TemplateDraft = {
-  title: string;
-  description: string;
-  body: string;
-  fields: TemplateField[];
-};
+import type { TemplateDraft, TemplateField } from "@/lib/template-draft";
 
 type Props = {
   draft: TemplateDraft;
@@ -34,7 +27,7 @@ type Props = {
   onSave: () => void;
   onDelete?: () => void;
   emptyField: () => TemplateField;
-  isSaving?: boolean;
+  activity?: "idle" | "saving" | "leaving";
 };
 
 export function TemplateCreator({
@@ -45,10 +38,12 @@ export function TemplateCreator({
   onSave,
   onDelete,
   emptyField,
-  isSaving = false,
+  activity = "idle",
 }: Props) {
+  const busy = activity !== "idle";
   const fieldMemory = useRef(new Map(draft.fields.map((field) => [field.key, field] as const)));
   const [submitted, setSubmitted] = useState(false);
+  const clearPromptRef = useRef<HTMLButtonElement>(null);
   const titleError = submitted && !draft.title.trim();
   const bodyError = submitted && !draft.body.trim();
   const fieldError =
@@ -122,7 +117,7 @@ export function TemplateCreator({
           <CardHeader className="border-b bg-white/60 px-6 py-4">
             <CardTitle className="text-base">Template details</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-6 px-6 !py-7">
+          <CardContent className="flex flex-col gap-6 px-4 !py-7 sm:px-6">
             <div className="flex flex-col gap-2">
               <Label htmlFor="template-title">Template name</Label>
               <Input
@@ -177,7 +172,7 @@ export function TemplateCreator({
           <CardHeader className="border-b bg-white/60 px-6 py-4">
             <CardTitle className="text-base">Prompt fields</CardTitle>
           </CardHeader>
-          <CardContent className="px-6 !py-7">
+          <CardContent className="px-4 !py-7 sm:px-6">
             <TemplateFieldEditor
               draft={{ fields: draft.fields }}
               showErrors={fieldError}
@@ -187,63 +182,71 @@ export function TemplateCreator({
         </Card>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-black/[.08] bg-white p-3 shadow-sm">
+      <div className="contents lg:mt-5 lg:flex lg:items-center lg:gap-2 lg:rounded-xl lg:border lg:border-black/[.08] lg:bg-white lg:p-3 lg:shadow-sm">
         {isEditing ? (
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button type="button" variant="destructive" />}>
-              <Eraser data-icon="inline-start" /> Clear
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Clear this draft?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This clears the template name, description, prompt, and fields. You can still
-                  cancel editing to keep the saved template.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={clearDraft}>
-                  Clear draft
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <div className="mt-5 flex flex-wrap gap-2 lg:mt-0">
+            <AlertDialog>
+              <AlertDialogTrigger
+                render={<Button type="button" variant="destructive" disabled={busy} />}
+              >
+                <Eraser data-icon="inline-start" /> Clear
+              </AlertDialogTrigger>
+              <AlertDialogContent initialFocus={clearPromptRef}>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>What do you want to clear?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Clear only the prompt instructions and their fields, or also the template name
+                    and description. The saved template does not change until you save.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" onClick={clearDraft}>
+                    Clear all
+                  </AlertDialogAction>
+                  <AlertDialogAction ref={clearPromptRef} onClick={() => updateBody("")}>
+                    Clear prompt only
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            {isEditing && onDelete ? (
+              <AlertDialog>
+                <AlertDialogTrigger
+                  render={<Button type="button" variant="outline" disabled={busy} />}
+                >
+                  <Trash2 data-icon="inline-start" /> Delete template
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete this template?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This permanently deletes the template, its versions, and saved runs. This
+                      action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={onDelete}>
+                      Delete template
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
+          </div>
         ) : null}
-        {isEditing && onDelete ? (
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button type="button" variant="outline" />}>
-              <Trash2 data-icon="inline-start" /> Delete template
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete this template?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This permanently deletes the template, its versions, and saved runs. This action
-                  cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={onDelete}>
-                  Delete template
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          className="ml-auto"
-          disabled={isSaving}
-          onClick={onCancel}
+        <div
+          data-sticky-actions
+          className="mt-5 flex justify-end gap-2 rounded-xl border border-black/[.08] bg-white p-3 shadow-sm max-lg:sticky max-lg:bottom-[max(0.5rem,env(safe-area-inset-bottom))] max-lg:z-[5] lg:mt-0 lg:ml-auto lg:border-0 lg:p-0 lg:shadow-none"
         >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving…" : isEditing ? "Save changes" : "Create template"}
-        </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {activity === "saving" ? "Saving…" : isEditing ? "Save changes" : "Create template"}
+          </Button>
+        </div>
       </div>
     </form>
   );

@@ -1,13 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
-export type FieldType = "text" | "textarea" | "select" | "number";
-export type TemplateField = {
-  key: string;
-  label: string;
-  type: FieldType;
-  required?: boolean;
-  options?: string[];
-};
+import type { TemplateField } from "./template-draft";
+
+export type { FieldType, TemplateField } from "./template-draft";
 export type Template = {
   id: string;
   title: string;
@@ -40,10 +35,6 @@ export type SavedRun = SavedRunSummary & {
 export type SavedRunPage = {
   runs: SavedRunSummary[];
   nextCursor: string | null;
-};
-export type CompileResult = {
-  text: string;
-  segments: Array<{ type: "static" | "value"; text: string; key?: string }>;
 };
 export type ProductEventName =
   | "template_opened"
@@ -106,7 +97,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Writes still on their way to the server. */
+const pendingWrites = new Set<Promise<object>>();
+
+/** Reads wait for earlier writes, so a refetch cannot bring back data the user already changed. */
+async function request<T extends object>(path: string, init?: RequestInit): Promise<T> {
+  if (!init?.method) {
+    await Promise.allSettled(pendingWrites);
+    return send<T>(path, init);
+  }
+  const write = send<T>(path, init);
+  pendingWrites.add(write);
+  try {
+    return await write;
+  } finally {
+    pendingWrites.delete(write);
+  }
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: "include",
@@ -138,18 +147,8 @@ export const api = {
       keepalive: true,
     }),
   getExample: (id: string) => request<Template>(`/api/examples/${id}`),
-  compileExample: (id: string, values: Record<string, string>) =>
-    request<CompileResult>(`/api/examples/${id}/compile`, {
-      method: "POST",
-      body: JSON.stringify(values),
-    }),
   listTemplates: () => request<Template[]>("/api/templates"),
   getTemplate: (id: string) => request<Template>(`/api/templates/${id}`),
-  compileTemplate: (id: string, values: Record<string, string>) =>
-    request<CompileResult>(`/api/templates/${id}/compile`, {
-      method: "POST",
-      body: JSON.stringify(values),
-    }),
   listTemplateRevisions: (id: string) =>
     request<TemplateRevision[]>(`/api/templates/${id}/revisions`),
   createRun: (templateId: string, templateVersion: number, values: Record<string, string>) =>

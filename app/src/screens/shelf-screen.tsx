@@ -9,9 +9,11 @@ import { TemplateScreen } from "@/screens/template-screen";
 type Props = {
   initialTemplateId?: string;
   mode?: "view" | "create" | "edit";
+  /** Prefills a new template from an existing one. */
+  fromTemplateId?: string;
 };
 
-export function ShelfScreen({ initialTemplateId, mode = "view" }: Props) {
+export function ShelfScreen({ initialTemplateId, mode = "view", fromTemplateId }: Props) {
   const session = authClient.useSession();
   const templatesQuery = useQuery({
     queryKey: ["templates"],
@@ -62,10 +64,11 @@ export function ShelfScreen({ initialTemplateId, mode = "view" }: Props) {
   return (
     <PageContainer>
       <TemplateScreen
-        key={`${mode}-${initialTemplateId ?? "shelf"}`}
+        key={`${mode}-${initialTemplateId ?? fromTemplateId ?? "shelf"}`}
         templates={templatesQuery.data}
         mode={mode}
         initialTemplateId={initialTemplateId}
+        fromTemplateId={fromTemplateId}
       />
     </PageContainer>
   );

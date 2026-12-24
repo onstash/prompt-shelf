@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCheck, FileText, LogOut, Plug, Plus } from "lucide-react";
 import {
@@ -23,6 +24,8 @@ type Props = {
   onCreateTemplate: () => void;
   onSignOut: () => void;
   className?: string;
+  /** Sits at the end of the title row, such as the close button of a drawer. */
+  headerAction?: ReactNode;
 };
 
 type GroupProps = Pick<Props, "selectedTemplateId" | "onSelectTemplate"> & {
@@ -75,6 +78,7 @@ export function TemplateNavigation({
   onCreateTemplate,
   onSignOut,
   className,
+  headerAction,
 }: Props) {
   const ownedTemplates: Template[] = [];
   const examples: Template[] = [];
@@ -84,21 +88,24 @@ export function TemplateNavigation({
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", className)}>
-      <div className="flex items-center justify-between px-3 pt-1">
-        <h2 className="text-sm font-semibold">My shelf</h2>
-        <span className="text-xs text-muted-foreground">{templates.length}</span>
+      <div className="flex min-h-9 items-center justify-between gap-2 pl-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold">My shelf</h2>
+          <span className="text-xs tabular-nums text-muted-foreground">{templates.length}</span>
+        </div>
+        {headerAction}
       </div>
       <div className="flex flex-col gap-2">
         <Button
           variant={selectedTemplateId ? "outline" : "secondary"}
-          className="mx-1 justify-start"
+          className="justify-start"
           aria-current={selectedTemplateId ? undefined : "page"}
           onClick={onCreateTemplate}
         >
           <Plus data-icon="inline-start" /> New template
         </Button>
         <SavedRuns />
-        <div className="mx-1 flex flex-col gap-1">
+        <div className="flex flex-col gap-1 *:max-md:min-h-11 *:pointer-coarse:min-h-11">
           <Link
             to="/proposals"
             search={{ status: "pending" }}

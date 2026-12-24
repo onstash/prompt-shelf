@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, X } from "lucide-react";
 import { TemplateNavigation } from "@/components/template-navigation";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -48,7 +49,7 @@ export function Header({
               >
                 <PanelLeft />
               </SheetTrigger>
-              <SheetContent side="left">
+              <SheetContent side="left" showCloseButton={false}>
                 <SheetHeader className="sr-only">
                   <SheetTitle>My shelf</SheetTitle>
                   <SheetDescription>Choose a template or manage your shelf.</SheetDescription>
@@ -56,7 +57,13 @@ export function Header({
                 <TemplateNavigation
                   templates={templates}
                   selectedTemplateId={selectedTemplateId}
-                  className="p-3 pt-5"
+                  className="p-3"
+                  headerAction={
+                    <SheetClose render={<Button variant="ghost" size="icon-lg" />}>
+                      <X />
+                      <span className="sr-only">Close</span>
+                    </SheetClose>
+                  }
                   onSelectTemplate={(id) => {
                     setTemplatesOpen(false);
                     onSelectTemplate(id);

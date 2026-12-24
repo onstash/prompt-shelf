@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/containers/page-container";
 import { ShelfLayout } from "@/components/shelf-layout";
-import { api } from "@/lib/api";
+import { api, type Connection } from "@/lib/api";
+import { change, optimistic } from "@/lib/optimistic";
 import { getSessionStatus } from "@/lib/auth.functions";
 import { SCOPE_DESCRIPTIONS } from "@/lib/oauth-query";
 import { privatePageHead } from "@/lib/seo";
@@ -22,14 +23,18 @@ function ConnectionsRoute() {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const connections = useQuery({ queryKey: ["connections"], queryFn: api.listConnections });
-  const revoke = useMutation({
-    mutationFn: (consentId: string) => api.revokeConnection(consentId),
-    onSuccess: async () => {
-      setMessage("Access revoked.");
-      await queryClient.invalidateQueries({ queryKey: ["connections"] });
-    },
-    onError: () => setMessage("Could not revoke this connection. Try again."),
-  });
+  const revoke = (consentId: string) => {
+    setMessage("Access revoked.");
+    optimistic(
+      queryClient,
+      [
+        change(["connections"], (data: { connections: Connection[] }) => ({
+          connections: data.connections.filter((item) => item.consentId !== consentId),
+        })),
+      ],
+      () => api.revokeConnection(consentId),
+    ).catch(() => setMessage("Could not revoke this connection. Try again."));
+  };
 
   return (
     <PageContainer>
@@ -67,8 +72,7 @@ function ConnectionsRoute() {
                 <Button
                   variant="outline"
                   aria-label={`Revoke access for ${connection.clientName}`}
-                  disabled={revoke.isPending}
-                  onClick={() => revoke.mutate(connection.consentId)}
+                  onClick={() => revoke(connection.consentId)}
                 >
                   Revoke access
                 </Button>
