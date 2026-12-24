@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/onstash/prompt-shelf/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### Features
+
+* log OAuth sign-ins and token requests, and rate limit per client IP ([#42](https://github.com/onstash/prompt-shelf/issues/42)) ([49419d5](https://github.com/onstash/prompt-shelf/commit/49419d53d010357d93859ed774aae40c0367393a))
+
 ## [0.9.0](https://github.com/onstash/prompt-shelf/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
