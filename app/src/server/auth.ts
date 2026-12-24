@@ -37,6 +37,8 @@ function buildAuth(origin: string) {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
       },
     },
+    // Cloudflare sets this header. Without it, every caller shares one rate limit bucket.
+    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     // Durable rate limits. Token and registration endpoints get stricter limits.
     rateLimit: {
       enabled: true,
