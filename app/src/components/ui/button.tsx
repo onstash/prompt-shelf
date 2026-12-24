@@ -51,7 +51,7 @@ function Button({
       data-slot="button"
       className={cn(
         buttonVariants({ variant, size, className }),
-        "max-md:min-h-11 max-md:min-w-11",
+        "max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
       )}
       {...props}
     />

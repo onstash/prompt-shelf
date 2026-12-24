@@ -111,7 +111,7 @@ body {
   gap: 0;
   padding-block: 0;
   border-radius: 20px;
-  overflow: hidden;
+  overflow: clip;
 }
 [data-slot="card-header"] {
   gap: 0;
@@ -133,6 +133,12 @@ body {
 }
 .grid > [data-slot="card"]:nth-child(2) > [data-slot="card-content"] {
   padding-block: 22px !important;
+}
+/* Keep a focused control clear of the sticky action bars. */
+@media (width < 64rem) {
+  html:has([data-sticky-actions]) {
+    scroll-padding-bottom: 9rem;
+  }
 }
 button[role="combobox"] {
   width: 100%;

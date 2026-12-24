@@ -59,15 +59,18 @@ export function BodyDiff({ lines }: { lines: BodyLine[] }) {
   return (
     <ol
       aria-label="Prompt text changes"
-      className="overflow-x-auto rounded-md border font-mono text-sm leading-6"
+      className="overflow-x-auto rounded-md border py-2 font-mono text-sm leading-6"
     >
       {lines.map((line, index) => (
-        <li key={index} className={cn("grid grid-cols-[2.5rem_1fr] px-3", LINE_CLASS[line.kind])}>
+        <li
+          key={index}
+          className={cn("grid grid-cols-[1.5rem_minmax(0,1fr)] px-3", LINE_CLASS[line.kind])}
+        >
           <span className="sr-only">{LINE_LABEL[line.kind]}: </span>
           <span aria-hidden="true" className="select-none text-muted-foreground tabular-nums">
             {LINE_MARK[line.kind]}
           </span>
-          <span className="whitespace-pre-wrap break-words pr-4">{line.text || " "}</span>
+          <span className="whitespace-pre-wrap break-words">{line.text || " "}</span>
         </li>
       ))}
     </ol>

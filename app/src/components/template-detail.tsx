@@ -1,4 +1,5 @@
-import { Bookmark, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import { Bookmark, Check, Copy, SlidersHorizontal } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,12 +33,14 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type { Template } from "@/lib/api";
+import { missingRequiredFields } from "@/lib/template-draft";
 import { PromptPreview } from "@/components/prompt-preview";
 import { TemplateVersionHistory } from "@/components/template-version-history";
 
@@ -93,9 +96,7 @@ function CustomizeForm({
     );
   }
 
-  const ready = fields
-    .filter((field) => field.required)
-    .every((field) => values[field.key]?.trim());
+  const ready = missingRequiredFields(fields, values).length === 0;
 
   return (
     <>
@@ -194,7 +195,9 @@ type Props = {
   values: Values;
   update: (key: string, value: string) => void;
   copied: boolean;
-  onCopy: () => void;
+  copying: boolean;
+  /** `afterCopy` runs only if the prompt reached the clipboard. */
+  onCopy: (afterCopy?: () => void) => void;
   onAddToShelf?: () => void;
   onClearAnswers: () => void;
   onEdit: () => void;
@@ -207,6 +210,7 @@ export function TemplateDetail({
   values,
   update,
   copied,
+  copying,
   onCopy,
   onAddToShelf,
   onClearAnswers,
@@ -215,6 +219,8 @@ export function TemplateDetail({
 }: Props) {
   const fields = template?.fields ?? [];
   const isExample = variant === "example";
+  const missing = missingRequiredFields(fields, values).length;
+  const [sheetOpen, setSheetOpen] = useState(false);
   const versionHistory =
     template && template.version > 1 ? <TemplateVersionHistory template={template} /> : null;
 
@@ -234,17 +240,20 @@ export function TemplateDetail({
         </p>
       </section>
       <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,.8fr)]">
-        <Sheet>
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <PromptPreview
             segments={segments}
             copied={copied}
-            onCopy={onCopy}
+            copying={copying}
+            onCopy={() => onCopy()}
             onEdit={isExample ? undefined : onEdit}
             revisionLabel={revisionLabel(template)}
+            customizeTrigger={
+              <SheetTrigger render={<Button variant="outline" className="lg:hidden" />}>
+                <SlidersHorizontal data-icon="inline-start" /> Customize
+              </SheetTrigger>
+            }
           >
-            <SheetTrigger render={<Button variant="outline" className="lg:hidden" />}>
-              <SlidersHorizontal data-icon="inline-start" /> Customize
-            </SheetTrigger>
             {versionHistory}
           </PromptPreview>
           <SheetContent
@@ -252,7 +261,7 @@ export function TemplateDetail({
             className="max-h-[90dvh] rounded-t-2xl lg:hidden"
             showCloseButton
           >
-            <SheetHeader className="border-b pr-12">
+            <SheetHeader className="border-b pr-16">
               <SheetTitle>Customize</SheetTitle>
               <SheetDescription>
                 {fields.length === 0
@@ -260,7 +269,7 @@ export function TemplateDetail({
                   : `Complete ${fields.length} ${fields.length === 1 ? "field" : "fields"} to build your prompt.`}
               </SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-1">
               <CustomizeForm
                 fields={fields}
                 values={values}
@@ -271,6 +280,21 @@ export function TemplateDetail({
                 idPrefix="mobile-field"
               />
             </div>
+            <SheetFooter className="border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              {missing > 0 ? (
+                <p id="sheet-copy-hint" className="text-center text-xs text-muted-foreground">
+                  Fill {missing} required {missing === 1 ? "field" : "fields"} to copy
+                </p>
+              ) : null}
+              <Button
+                disabled={copying || missing > 0}
+                aria-describedby={missing > 0 ? "sheet-copy-hint" : undefined}
+                onClick={() => onCopy(() => setSheetOpen(false))}
+              >
+                {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
+                {copied ? "Copied" : "Copy prompt"}
+              </Button>
+            </SheetFooter>
           </SheetContent>
           <WorkspaceCard kind="customize">
             <WorkspaceCardHeader>

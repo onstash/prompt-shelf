@@ -9,7 +9,7 @@ export function WorkspaceCard({
       data-slot="card"
       className={
         kind === "preview"
-          ? "flex h-(--workspace-card-height) min-w-0 max-w-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm"
+          ? "flex min-w-0 max-w-full flex-col overflow-clip lg:h-(--workspace-card-height) rounded-xl border border-border bg-card text-card-foreground shadow-sm"
           : "hidden h-(--workspace-card-height) min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm lg:flex"
       }
       {...props}

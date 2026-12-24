@@ -10,6 +10,13 @@ import {
 } from "@/components/ui/select";
 import type { FieldType, TemplateField } from "@/lib/api";
 
+const fieldTypes: Array<{ value: FieldType; label: string }> = [
+  { value: "text", label: "Short text" },
+  { value: "textarea", label: "Long text" },
+  { value: "select", label: "Choose from options" },
+  { value: "number", label: "Number" },
+];
+
 type Draft = { fields: TemplateField[] };
 type Props = { draft: Draft; setDraft: (draft: Draft) => void; showErrors?: boolean };
 
@@ -37,11 +44,11 @@ export function TemplateFieldEditor({ draft, setDraft, showErrors = false }: Pro
       {draft.fields.map((field, index) => (
         <div
           key={field.key}
-          className="flex flex-col gap-3 rounded-xl border border-black/[.08] bg-[#fafafa] p-4"
+          className="flex flex-col gap-3 rounded-xl border border-black/[.08] bg-[#fafafa] p-3 sm:p-4"
         >
           <div className="flex items-center justify-between gap-3">
             <code className="min-w-0 truncate text-xs text-muted-foreground">{`{{${field.key}}}`}</code>
-            <label className="flex shrink-0 items-center gap-2 text-sm">
+            <label className="flex shrink-0 items-center gap-2 text-sm max-md:min-h-11 pointer-coarse:min-h-11">
               <input
                 type="checkbox"
                 checked={field.required}
@@ -80,6 +87,7 @@ export function TemplateFieldEditor({ draft, setDraft, showErrors = false }: Pro
           <div className="flex flex-col gap-2">
             <Label htmlFor={`field-${field.key}-type`}>Answer type</Label>
             <Select
+              items={fieldTypes}
               value={field.type}
               onValueChange={(value) => {
                 if (!value) return;
@@ -93,10 +101,11 @@ export function TemplateFieldEditor({ draft, setDraft, showErrors = false }: Pro
                 <SelectValue placeholder="Choose a type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="text">Short text</SelectItem>
-                <SelectItem value="textarea">Long text</SelectItem>
-                <SelectItem value="select">Choose from options</SelectItem>
-                <SelectItem value="number">Number</SelectItem>
+                {fieldTypes.map((type) => (
+                  <SelectItem key={type.value} value={type.value}>
+                    {type.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

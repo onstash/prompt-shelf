@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, Copy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -22,9 +22,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { api } from "@/lib/api";
+import { api, type SavedRunPage } from "@/lib/api";
 import { compilePrompt } from "@/lib/compile-prompt";
-import { copyAndSaveRun } from "@/lib/copy-and-save-run";
+import { change, optimistic } from "@/lib/optimistic";
+import { useCopyPrompt } from "@/lib/use-copy-prompt";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
@@ -49,15 +50,26 @@ export function SavedRuns() {
     queryFn: () => api.getRun(selectedId ?? ""),
     enabled: open && Boolean(selectedId),
   });
-  const remove = useMutation({
-    mutationFn: api.deleteRun,
-    onSuccess: async () => {
-      setSelectedId(null);
-      await queryClient.invalidateQueries({ queryKey: ["runs"] });
-      toast.success("Run deleted");
-    },
-    onError: () => toast.error("Could not delete this run"),
-  });
+  const deleteRun = (id: string) => {
+    optimistic(
+      queryClient,
+      [
+        change(["runs"], (data: { pages: SavedRunPage[]; pageParams: string[] }) => ({
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            runs: page.runs.filter((run) => run.id !== id),
+          })),
+        })),
+      ],
+      () => api.deleteRun(id),
+      () => {
+        setSelectedId(null);
+        toast.success("Run deleted", { id: `delete-${id}` });
+      },
+    ).catch(() => toast.error("Could not delete this run", { id: `delete-${id}` }));
+  };
+  const { copy, copying } = useCopyPrompt();
 
   const compiled = selected.data
     ? compilePrompt(selected.data.body, selected.data.values).text
@@ -65,11 +77,11 @@ export function SavedRuns() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger render={<Button variant="outline" className="mx-1 justify-start" />}>
+      <SheetTrigger render={<Button variant="outline" className="justify-start" />}>
         <Clock3 data-icon="inline-start" /> Saved runs
       </SheetTrigger>
       <SheetContent side="right" className="w-full! sm:max-w-xl!">
-        <SheetHeader className="border-b pr-12">
+        <SheetHeader className="border-b pr-16">
           <SheetTitle>Saved runs</SheetTitle>
           <SheetDescription>Revisit prompts copied from your shelf.</SheetDescription>
         </SheetHeader>
@@ -158,26 +170,18 @@ export function SavedRuns() {
 
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    onClick={async () => {
-                      const copyResult = await copyAndSaveRun(compiled ?? "", async () => {
-                        await api.createRun(
-                          selected.data.templateId,
-                          selected.data.templateVersion,
-                          selected.data.values,
-                        );
+                    disabled={copying}
+                    onClick={() => {
+                      const run = selected.data;
+                      copy({
+                        key: run.id,
+                        text: compiled ?? "",
+                        save: () => api.createRun(run.templateId, run.templateVersion, run.values),
+                        onCopied: () =>
+                          void api
+                            .trackProductEvent("prompt_copied", run.templateId)
+                            .catch(() => undefined),
                       });
-                      if (copyResult === "copy-failed")
-                        return toast.error("Could not copy this prompt");
-
-                      void api
-                        .trackProductEvent("prompt_copied", selected.data.templateId)
-                        .catch(() => undefined);
-                      if (copyResult === "saved") {
-                        await queryClient.invalidateQueries({ queryKey: ["runs"] });
-                        toast.success("Prompt copied and saved");
-                      } else {
-                        toast.error("Prompt copied, but could not be saved");
-                      }
                     }}
                   >
                     <Copy data-icon="inline-start" /> Copy again
@@ -197,7 +201,7 @@ export function SavedRuns() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                           variant="destructive"
-                          onClick={() => remove.mutate(selected.data.id)}
+                          onClick={() => deleteRun(selected.data.id)}
                         >
                           Delete run
                         </AlertDialogAction>
